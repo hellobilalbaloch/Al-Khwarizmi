@@ -54,16 +54,19 @@ export default function ApproachSection() {
           </div>
         </div>
 
-        {/* Highlighted takeaway block */}
+        {/* Our guiding principle */}
         <div className="mt-14 border-t border-[#E5E7EB] pt-12 sm:mt-16 sm:pt-14">
-          <p className="max-w-4xl text-[22px] font-medium leading-[1.42] tracking-[-0.015em] text-[#0B2239] sm:text-[28px] lg:text-[32px]">
-            Al-Khwarizmi takes the direct path around all three. We build
-            lasting understanding{" "}
-            <mark className="rounded-[2px] bg-[#FEF08A] px-1 py-0.5 text-[#0B2239]">
-              from first principles and logical proof
-            </mark>
-            , preparing students for deeper inquiry across science and
-            engineering.
+          <p className="text-[13px] font-semibold uppercase tracking-wider text-[#475569]">
+            Our guiding principle
+          </p>
+
+          <p className="mt-4 max-w-4xl text-[22px] font-medium leading-[1.45] tracking-[-0.015em] text-[#0B2239] sm:text-[28px] lg:text-[32px]">
+            True mathematical understanding begins not with memorizing formulas,
+            but with questioning why they work,{" "}
+            <mark className="rounded-[2px] bg-[#2060E8] px-1.5 py-0.5 text-white">
+              reasoning from first principles
+            </mark>{" "}
+            and discovering the relationships that connect mathematical ideas.
           </p>
         </div>
       </div>

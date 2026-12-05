@@ -22,7 +22,8 @@ export default function Hero() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl">
           <h1 className="text-[44px] font-bold leading-[1.08] tracking-[-0.03em] text-[#11181C] sm:text-[60px] lg:text-[68px]">
-            A deeper approach to mathematics education.
+            A deeper approach to{" "}
+            <span className="text-[#2060E8]">mathematics education.</span>
           </h1>
 
           <p className="mt-6 max-w-2xl text-[17px] leading-[1.6] text-[#4B5563] sm:text-[19px]">
@@ -37,7 +38,7 @@ export default function Hero() {
               href="/signup"
               className={cn(
                 buttonVariants(),
-                "h-11 rounded-full bg-[#0B2239] px-6 text-[15px] font-semibold text-white shadow-none hover:bg-[#16324F]"
+                "h-11 rounded-full bg-[#2060E8]  px-6 text-[15px] font-semibold text-white shadow-none hover:bg-[#184EC4]"
               )}
             >
               Explore mathematics

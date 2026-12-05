@@ -91,7 +91,7 @@ export default function ExploreSection() {
                 className="flex min-w-0 scroll-mt-24 flex-col items-start border-t border-[#E5E7EB] pt-5 sm:pt-6"
               >
                 <Icon
-                  className="h-6 w-6 shrink-0 text-[#0B2239] sm:h-7 sm:w-7"
+                  className="h-6 w-6 shrink-0 text-[#2060E8] sm:h-7 sm:w-7"
                   strokeWidth={1.75}
                 />
 

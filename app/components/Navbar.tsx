@@ -137,7 +137,7 @@ export default function Navbar() {
             href="/signup"
             className={cn(
               buttonVariants(),
-              "h-10 rounded-full bg-[#0B2239] px-5 text-[14px] font-semibold text-white hover:bg-[#16324F]"
+              "h-10 rounded-full bg-[#2060E8] px-5 text-[14px] font-semibold text-white hover:bg-[#184EC4]"
             )}
           >
             Sign up
@@ -150,7 +150,11 @@ export default function Navbar() {
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           className="rounded-md p-2 text-[#334155] hover:bg-black/5 md:hidden"
         >
-          {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          {mobileMenuOpen ? (
+            <X className="h-5 w-5" />
+          ) : (
+            <Menu className="h-5 w-5" />
+          )}
         </button>
       </div>
 
@@ -219,7 +223,7 @@ export default function Navbar() {
               onClick={() => setMobileMenuOpen(false)}
               className={cn(
                 buttonVariants(),
-                "h-10 flex-1 rounded-full bg-[#0B2239] text-[14px] font-semibold text-white hover:bg-[#16324F]"
+                "h-10 flex-1 rounded-full bg-[#2060E8] text-[14px] font-semibold text-white hover:bg-[#184EC4]"
               )}
             >
               Sign up
