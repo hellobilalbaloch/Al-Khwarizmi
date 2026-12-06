@@ -1,16 +1,19 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import logo from "@/app/components/al-khwarizmi.svg";
 import { supabase } from "@/app/lib/supabase/client";
-import { AuthError } from "@supabase/supabase-js";
 
 const logoSrc = typeof logo === "string" ? logo : logo.src;
 const DASHBOARD_PATH = "/dashboard";
 
-function getFriendlyAuthError(error: AuthError) {
+interface AuthErrorLike {
+  code?: string;
+  message?: string;
+}
+
+function getFriendlyAuthError(error: AuthErrorLike | null | undefined): string {
   const code = error?.code ? error.code.toLowerCase() : "";
   const msg = error?.message ? error.message.toLowerCase() : "";
 
@@ -51,29 +54,34 @@ function getFriendlyAuthError(error: AuthError) {
   return "We couldn’t sign you in right now. Please try again in a moment.";
 }
 
-function LoginForm() {
-  const searchParams = useSearchParams();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
+function sanitizeNextPath(rawNext: string | null): string {
+  if (rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//")) {
+    return rawNext;
+  }
+  return DASHBOARD_PATH;
+}
+
+export default function LoginPage() {
+  const [email, setEmail] = useState<string>("");
+  const [password, setPassword] = useState<string>("");
+  const [redirectTarget, setRedirectTarget] = useState<string>(DASHBOARD_PATH);
+  const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const getRedirectTarget = () => {
-    const nextPath = searchParams.get("next");
-    if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")) {
-      return nextPath;
-    }
-    return DASHBOARD_PATH;
-  };
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setRedirectTarget(sanitizeNextPath(params.get("next")));
+  }, []);
 
-  const handleLogin = async (e: { preventDefault: () => void; }) => {
+  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMsg(null);
     setLoading(true);
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+      const normalizedEmail = email.trim().toLowerCase();
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: normalizedEmail,
         password,
       });
 
@@ -83,11 +91,23 @@ function LoginForm() {
         return;
       }
 
+      if (!data?.user?.email_confirmed_at) {
+        await supabase.auth.signOut();
+        document.cookie = "alkh_auth=; path=/; max-age=0; SameSite=Lax";
+        setLoading(false);
+        setErrorMsg(
+          "Please verify your email address first. Check your inbox for the confirmation link."
+        );
+        return;
+      }
+
       document.cookie = "alkh_auth=1; path=/; max-age=604800; SameSite=Lax";
-      window.location.assign(getRedirectTarget());
+      window.location.assign(redirectTarget);
     } catch {
       setLoading(false);
-      setErrorMsg("Unable to connect. Please check your internet connection and try again.");
+      setErrorMsg(
+        "Unable to connect. Please check your internet connection and try again."
+      );
     }
   };
 
@@ -194,19 +214,5 @@ function LoginForm() {
         </p>
       </div>
     </main>
-  );
-}
-
-export default function LoginPage() {
-  return (
-    <Suspense
-      fallback={
-        <main className="flex min-h-screen items-center justify-center bg-[#F8F8F7] text-[#0B2239]">
-          <p className="text-[15px] text-[#475569]">Loading sign-in...</p>
-        </main>
-      }
-    >
-      <LoginForm />
-    </Suspense>
   );
 }
