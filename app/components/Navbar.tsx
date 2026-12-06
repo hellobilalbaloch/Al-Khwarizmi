@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import logo from "./al-khwarizmi.svg";
 import { usePathname } from "next/navigation";
 import {
   ChevronDown,
@@ -56,11 +57,14 @@ export default function Navbar() {
     }
   };
 
+  const logoSrc = typeof logo === "string" ? logo : logo.src;
+
   return (
     <header className="sticky top-0 z-50 w-full border-b border-[#E5E7EB] bg-[#F8F8F7]/95 backdrop-blur">
       <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link
           href="/"
+          aria-label="Al-Khwarizmi Institute of Mathematics — Home"
           onClick={(e) => {
             if (pathname === "/") {
               e.preventDefault();
@@ -68,14 +72,13 @@ export default function Navbar() {
               window.history.pushState(null, "", "/");
             }
           }}
-          className="flex flex-col leading-none focus:outline-none"
+          className="group inline-flex items-center rounded-lg py-1 pr-2 transition-opacity hover:opacity-85 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2060E8]/40"
         >
-          <span className="text-[20px] font-bold tracking-tight text-[#0B2239]">
-            Al-Khwarizmi
-          </span>
-          <span className="mt-1 text-[12px] font-normal tracking-normal text-[#475569]">
-            Institute of Mathematics
-          </span>
+          <img
+            src={logoSrc}
+            alt="Al-Khwarizmi Institute of Mathematics"
+            className="h-9 w-auto max-w-[190px] shrink-0 object-contain transition-transform duration-200 group-hover:scale-[1.02] sm:h-10 sm:max-w-[220px]"
+          />
         </Link>
 
         <nav className="hidden items-center gap-8 md:flex">

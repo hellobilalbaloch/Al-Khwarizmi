@@ -2,19 +2,19 @@ import React from "react";
 
 const approachPoints = [
   {
-    title: "Formulas are taught before intuition",
+    title: "Conceptual understanding ",
     description:
-      "Students end up memorizing rules and procedures without seeing why they hold. Once an unfamiliar problem appears, rote steps break down.",
+      "Understand why mathematical concepts work and how they connect.",
   },
   {
-    title: "Syllabi stop at exam checklists",
+    title: "Mathematical reasoning ",
     description:
-      "Treating mathematics as a race through prescribed exercises leaves gaps in reasoning, edge-case thinking, and connections between ideas.",
+      "Think critically, reason logically and solve unfamiliar problems independently. "
   },
   {
-    title: "Abstractions feel disconnected from reality",
+    title: "Real world applications ",
     description:
-      "When definitions and structures are taught in isolation, learners struggle to see how mathematical reasoning shapes science, engineering, and inquiry.",
+    "Connect mathematical ideas with science, technology and the world around us. "
   },
 ];
 
@@ -33,8 +33,7 @@ export default function ApproachSection() {
             </h2>
 
             <p className="mt-4 max-w-md text-[15px] leading-[1.65] text-[#475569] sm:text-[16px]">
-              The problem is rarely the subject itself. It is how concepts are
-              introduced, connected, and tested against genuine reasoning.
+            Developing mathematical understanding beyond textbooks. 
             </p>
           </div>
 

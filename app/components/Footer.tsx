@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import logo from "./al-khwarizmi.svg";
 
 const primaryLinks = [
   { label: "Lectures", href: "/#lectures" },
@@ -15,20 +16,21 @@ const secondaryLinks = [
   { label: "Sign up", href: "/signup" },
 ];
 
+const logoSrc = typeof logo === "string" ? logo : logo.src;
+
 export default function Footer() {
   return (
     <footer className="w-full overflow-x-clip border-t border-[#E5E7EB] bg-[#F8F8F7] text-[#0B2239]">
       <div className="mx-auto max-w-6xl px-4 pb-10 pt-14 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-10 md:flex-row md:items-start">
           <div className="max-w-xs">
-            <Link href="/" className="inline-flex flex-col leading-none">
-              <span className="text-[20px] font-bold tracking-tight text-[#0B2239]">
-                Al-Khwarizmi
-              </span>
-              <span className="mt-1 text-[12px] font-normal text-[#475569]">
-                Institute of Mathematics
-              </span>
-            </Link>
+            <div className="inline-flex items-center select-none py-1 pr-2">
+              <img
+                src={logoSrc}
+                alt="Al-Khwarizmi Institute of Mathematics"
+                className="h-9 w-auto max-w-[190px] shrink-0 object-contain sm:h-10 sm:max-w-[220px]"
+              />
+            </div>
 
             <p className="mt-4 text-[14px] leading-[1.6] text-[#475569]">
               Conceptual mathematics education, critical thinking, and structured

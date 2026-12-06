@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { Inter, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import Navbar  from "@/app/components/Navbar";
+import Navbar from "@/app/components/Navbar";
 import Footer from "./components/Footer";
+import LayoutChrome from "@/app/components/LayoutChrome";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -22,7 +23,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Al-Khwarizmi Institute of Mathematics",
+    default: "Al-Khwarizmi.",
     template: "%s | Al-Khwarizmi Institute of Mathematics",
   },
   description:
@@ -40,9 +41,13 @@ export default function RootLayout({
       className={`${inter.variable} ${geistSans.variable} ${geistMono.variable} h-full scroll-smooth antialiased`}
     >
       <body className="min-h-full flex flex-col bg-white text-slate-900 font-[family-name:var(--font-inter)]">
-        <Navbar />
+        <LayoutChrome>
+          <Navbar />
+        </LayoutChrome>
         <main className="flex-1">{children}</main>
-        <Footer/>
+        <LayoutChrome>
+          <Footer />
+        </LayoutChrome>
       </body>
     </html>
   );

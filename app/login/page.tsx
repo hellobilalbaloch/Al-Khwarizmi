@@ -1,0 +1,212 @@
+"use client";
+
+import React, { Suspense, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import logo from "@/app/components/al-khwarizmi.svg";
+import { supabase } from "@/app/lib/supabase/client";
+import { AuthError } from "@supabase/supabase-js";
+
+const logoSrc = typeof logo === "string" ? logo : logo.src;
+const DASHBOARD_PATH = "/dashboard";
+
+function getFriendlyAuthError(error: AuthError) {
+  const code = error?.code ? error.code.toLowerCase() : "";
+  const msg = error?.message ? error.message.toLowerCase() : "";
+
+  if (
+    code === "invalid_credentials" ||
+    msg.includes("invalid login credentials")
+  ) {
+    return "Incorrect email or password. Please check your details and try again.";
+  }
+
+  if (
+    code === "email_not_confirmed" ||
+    msg.includes("email not confirmed")
+  ) {
+    return "Please verify your email address before signing in. Check your inbox for the confirmation link.";
+  }
+
+  if (
+    code === "over_request_rate_limit" ||
+    msg.includes("rate limit") ||
+    msg.includes("too many requests")
+  ) {
+    return "Too many sign-in attempts. Please wait a few minutes and try again.";
+  }
+
+  if (
+    code === "user_banned" ||
+    msg.includes("banned") ||
+    msg.includes("suspended")
+  ) {
+    return "Your account has been suspended. Please contact support for assistance.";
+  }
+
+  if (msg.includes("fetch") || msg.includes("network")) {
+    return "Unable to connect. Please check your internet connection and try again.";
+  }
+
+  return "We couldn’t sign you in right now. Please try again in a moment.";
+}
+
+function LoginForm() {
+  const searchParams = useSearchParams();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const getRedirectTarget = () => {
+    const nextPath = searchParams.get("next");
+    if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")) {
+      return nextPath;
+    }
+    return DASHBOARD_PATH;
+  };
+
+  const handleLogin = async (e: { preventDefault: () => void; }) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setLoading(true);
+
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+      if (error) {
+        setLoading(false);
+        setErrorMsg(getFriendlyAuthError(error));
+        return;
+      }
+
+      document.cookie = "alkh_auth=1; path=/; max-age=604800; SameSite=Lax";
+      window.location.assign(getRedirectTarget());
+    } catch {
+      setLoading(false);
+      setErrorMsg("Unable to connect. Please check your internet connection and try again.");
+    }
+  };
+
+  return (
+    <main className="flex min-h-screen flex-col justify-between bg-[#F8F8F7] px-4 py-10 text-[#0B2239] sm:px-6 lg:px-8">
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-6">
+        <div className="flex flex-col items-center text-center">
+          <Link
+            href="/"
+            aria-label="Al-Khwarizmi Institute of Mathematics — Home"
+            className="inline-flex items-center justify-center rounded-lg px-2 py-1 transition-opacity hover:opacity-85 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2060E8]/40"
+          >
+            <img
+              src={logoSrc}
+              alt="Al-Khwarizmi Institute of Mathematics"
+              className="h-10 w-auto max-w-[220px] object-contain sm:h-11"
+            />
+          </Link>
+
+          <h1 className="mt-7 text-[28px] font-bold tracking-[-0.025em] text-[#0B2239] sm:text-[32px]">
+            Welcome back
+          </h1>
+          <p className="mt-2 max-w-sm text-[15px] leading-[1.6] text-[#475569]">
+            Sign in to continue your study of mathematics from first principles.
+          </p>
+        </div>
+
+        <form
+          onSubmit={handleLogin}
+          className="mt-8 space-y-5 border-t border-[#E5E7EB] pt-7"
+        >
+          {errorMsg && (
+            <div
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-[14px] leading-[1.5] text-red-700"
+            >
+              {errorMsg}
+            </div>
+          )}
+
+          <div>
+            <label
+              htmlFor="email"
+              className="block text-[14px] font-medium text-[#0B2239]"
+            >
+              Email address
+            </label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (errorMsg) setErrorMsg(null);
+              }}
+              placeholder="name@example.com"
+              className="mt-1.5 h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-[15px] text-[#0B2239] placeholder:text-[#94A3B8] transition-colors focus:border-[#2060E8] focus:outline-none focus:ring-2 focus:ring-[#2060E8]/20"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="password"
+              className="block text-[14px] font-medium text-[#0B2239]"
+            >
+              Password
+            </label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (errorMsg) setErrorMsg(null);
+              }}
+              placeholder="Enter your password"
+              className="mt-1.5 h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-[15px] text-[#0B2239] placeholder:text-[#94A3B8] transition-colors focus:border-[#2060E8] focus:outline-none focus:ring-2 focus:ring-[#2060E8]/20"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="mt-2 h-11 w-full cursor-pointer rounded-full bg-[#2060E8] px-6 text-[15px] font-semibold text-white transition-colors hover:bg-[#184EC4] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {loading ? "Signing in..." : "Log in"}
+          </button>
+        </form>
+
+        <p className="mt-7 text-center text-[14px] text-[#475569]">
+          New to Al-Khwarizmi?{" "}
+          <Link
+            href="/signup"
+            className="font-medium text-[#2060E8] hover:underline"
+          >
+            Create an account
+          </Link>
+        </p>
+      </div>
+    </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-[#F8F8F7] text-[#0B2239]">
+          <p className="text-[15px] text-[#475569]">Loading sign-in...</p>
+        </main>
+      }
+    >
+      <LoginForm />
+    </Suspense>
+  );
+}

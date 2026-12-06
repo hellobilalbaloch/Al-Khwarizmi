@@ -15,7 +15,7 @@ const exploreItems = [
     id: "lectures",
     title: "Lectures",
     description:
-      "Understand mathematical concepts through in-depth lectures that emphasize reasoning, conceptual understanding and real-world applications.",
+      "Explore mathematical concepts through reasoning and real world applications.",
     icon: CirclePlay,
     linkText: "Explore lectures",
     hash: "lectures",
@@ -24,7 +24,7 @@ const exploreItems = [
     id: "articles",
     title: "Articles",
     description:
-      "Explore mathematical ideas, scientific applications and intellectual perspectives through articles that encourage curiosity and independent learning.",
+    "Discover mathematical ideas, scientific applications and intellectual perspectives.",
     icon: BookOpen,
     linkText: "Read articles",
     hash: "articles",
@@ -33,7 +33,7 @@ const exploreItems = [
     id: "resources",
     title: "Educational Resources",
     description:
-      "Access free notes, exercises and supplementary learning materials designed to strengthen your mathematical understanding.",
+      "Access notes, exercises and supplementary learning materials. ",
     icon: FileText,
     linkText: "Explore resources",
     hash: "resources",
@@ -42,14 +42,14 @@ const exploreItems = [
     id: "competitions",
     title: "Mathematics Competitions",
     description:
-      "Challenge your critical thinking, mathematical reasoning and problem-solving abilities through intellectually engaging competitions.",
+      "Challenge your mathematical reasoning and problem solving abilities.",
     icon: Trophy,
   },
   {
     id: "courses",
     title: "Short Courses",
     description:
-      "Develop a deeper understanding of specific areas of mathematics through focused and structured short courses.",
+      "Explore specific areas of mathematics through focused, structured learning. ",
     icon: GraduationCap,
   },
 ];
