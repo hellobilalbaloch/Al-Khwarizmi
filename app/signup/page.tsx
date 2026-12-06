@@ -21,7 +21,12 @@ const BLOCKED_EMAIL_DOMAINS = new Set([
   "trashmail.com",
 ]);
 
-function validateRealEmail(rawEmail) {
+interface AuthErrorLike {
+  code?: string;
+  message?: string;
+}
+
+function validateRealEmail(rawEmail: string): string | null {
   const cleaned = rawEmail.trim().toLowerCase();
   const emailRegex = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/;
 
@@ -42,7 +47,7 @@ function validateRealEmail(rawEmail) {
   return null;
 }
 
-function getFriendlySignupError(error) {
+function getFriendlySignupError(error: AuthErrorLike | null | undefined): string {
   const code = error?.code ? error.code.toLowerCase() : "";
   const msg = error?.message ? error.message.toLowerCase() : "";
 
@@ -77,14 +82,14 @@ function getFriendlySignupError(error) {
 }
 
 export default function SignupPage() {
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState(null);
-  const [signupComplete, setSignupComplete] = useState(false);
+  const [fullName, setFullName] = useState<string>("");
+  const [email, setEmail] = useState<string>("");
+  const [password, setPassword] = useState<string>("");
+  const [loading, setLoading] = useState<boolean>(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [signupComplete, setSignupComplete] = useState<boolean>(false);
 
-  const handleSignup = async (e) => {
+  const handleSignup = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMsg(null);
 
@@ -115,10 +120,15 @@ export default function SignupPage() {
         return;
       }
 
-      // Supabase returns an empty identities array when an email is already registered
-      if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      if (
+        data?.user &&
+        Array.isArray(data.user.identities) &&
+        data.user.identities.length === 0
+      ) {
         setLoading(false);
-        setErrorMsg("An account with this email already exists. Please log in instead.");
+        setErrorMsg(
+          "An account with this email already exists. Please log in instead."
+        );
         return;
       }
 
