@@ -6,10 +6,13 @@ import {
   BookOpen,
   Clock,
   FolderOpen,
+  ImagePlus,
   Pencil,
+  Play,
   PlayCircle,
   Plus,
   Trash2,
+  Upload,
   Video,
   X,
 } from 'lucide-react';
@@ -19,6 +22,7 @@ import { BlueInlineLoader, BlueTopLoader } from '../blue-loader';
 
 interface Chapter {
   id: string;
+  chapter_number?: number;
   title: string;
   description: string | null;
   order_index: number;
@@ -29,6 +33,7 @@ interface Lecture {
   id: string;
   chapter_id: string | null;
   title: string;
+  instructor_name?: string | null;
   duration: string | null;
   topics_covered: string | null;
   youtube_url: string | null;
@@ -93,8 +98,9 @@ function buildYouTubeThumbnail(videoId: string): string {
   return `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
 }
 
-function buildYouTubeEmbedUrl(videoId: string): string {
-  return `https://www.youtube.com/embed/${videoId}?rel=0&modestbranding=1`;
+function buildYouTubeEmbedUrl(videoId: string, autoplay = true): string {
+  const auto = autoplay ? '1' : '0';
+  return `https://www.youtube.com/embed/${videoId}?autoplay=${auto}&rel=0&modestbranding=1`;
 }
 
 function splitTopics(raw?: string | null): string[] {
@@ -103,6 +109,19 @@ function splitTopics(raw?: string | null): string[] {
     .split(/[,;\n]/)
     .map((t) => t.trim())
     .filter(Boolean);
+}
+
+function formatLectureDate(iso?: string | null): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString('en-US', {
+    month: 'short',
+    day: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
 export default function LecturesPage() {
@@ -115,6 +134,7 @@ export default function LecturesPage() {
     null
   );
   const [activeLectureId, setActiveLectureId] = useState<string | null>(null);
+  const [playerOpen, setPlayerOpen] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [statusMsg, setStatusMsg] = useState<string>('');
 
@@ -133,9 +153,13 @@ export default function LecturesPage() {
     null
   );
   const [lectureTitle, setLectureTitle] = useState<string>('');
+  const [lectureInstructor, setLectureInstructor] = useState<string>(
+    'Al-Khwarizmi Faculty'
+  );
   const [lectureDuration, setLectureDuration] = useState<string>('');
   const [lectureTopics, setLectureTopics] = useState<string>('');
   const [lectureYoutubeUrl, setLectureYoutubeUrl] = useState<string>('');
+  const [lectureImageUrl, setLectureImageUrl] = useState<string>('');
   const [savingLecture, setSavingLecture] = useState<boolean>(false);
 
   useEffect(() => {
@@ -206,12 +230,8 @@ export default function LecturesPage() {
   }, [lectures, selectedChapterId]);
 
   const activeLecture = useMemo(() => {
-    if (chapterLectures.length === 0) return null;
-    if (activeLectureId) {
-      const found = chapterLectures.find((l) => l.id === activeLectureId);
-      if (found) return found;
-    }
-    return chapterLectures[0];
+    if (!activeLectureId) return null;
+    return chapterLectures.find((l) => l.id === activeLectureId) || null;
   }, [chapterLectures, activeLectureId]);
 
   const activeVideoId = useMemo(() => {
@@ -239,26 +259,30 @@ export default function LecturesPage() {
   const resetLectureForm = useCallback(() => {
     setEditingLectureId(null);
     setLectureTitle('');
+    setLectureInstructor('Al-Khwarizmi Faculty');
     setLectureDuration('');
     setLectureTopics('');
     setLectureYoutubeUrl('');
+    setLectureImageUrl('');
     setShowLectureForm(false);
   }, []);
 
   const openEditLecture = useCallback((lec: Lecture) => {
     setEditingLectureId(lec.id);
     setLectureTitle(lec.title);
+    setLectureInstructor(lec.instructor_name || 'Al-Khwarizmi Faculty');
     setLectureDuration(lec.duration || '');
     setLectureTopics(lec.topics_covered || '');
     setLectureYoutubeUrl(lec.youtube_url || lec.youtube_id || '');
+    setLectureImageUrl(lec.thumbnail_url || '');
     setShowLectureForm(true);
     setStatusMsg('');
   }, []);
 
   function handleSelectChapter(chapterId: string) {
     setSelectedChapterId(chapterId);
-    const firstLec = lectures.find((l) => l.chapter_id === chapterId);
-    setActiveLectureId(firstLec ? firstLec.id : null);
+    setActiveLectureId(null);
+    setPlayerOpen(false);
     resetLectureForm();
     setStatusMsg('');
   }
@@ -266,8 +290,43 @@ export default function LecturesPage() {
   function handleBackToChapters() {
     setSelectedChapterId(null);
     setActiveLectureId(null);
+    setPlayerOpen(false);
     resetLectureForm();
     setStatusMsg('');
+  }
+
+  function handleRunLecture(lec: Lecture) {
+    setActiveLectureId(lec.id);
+    setPlayerOpen(true);
+    setStatusMsg('');
+  }
+
+  function handleClosePlayer() {
+    setPlayerOpen(false);
+  }
+
+  function handleImageFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setStatusMsg('Please choose a valid image file (PNG, JPG, WEBP, SVG).');
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setStatusMsg('Image file must be smaller than 2 MB.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setLectureImageUrl(reader.result);
+        setStatusMsg('');
+      }
+    };
+    reader.readAsDataURL(file);
   }
 
   async function handleSaveChapter(e: React.FormEvent<HTMLFormElement>) {
@@ -311,6 +370,7 @@ export default function LecturesPage() {
     const { data, error } = await supabase
       .from('chapters')
       .insert({
+        chapter_number: nextOrder,
         title: cleanTitle,
         description: cleanDesc,
         order_index: nextOrder,
@@ -362,13 +422,17 @@ export default function LecturesPage() {
     setStatusMsg('');
 
     const cleanTitle = lectureTitle.trim();
+    const cleanInstructor =
+      lectureInstructor.trim() || 'Al-Khwarizmi Faculty';
     const cleanDuration = lectureDuration.trim() || null;
-    const cleanTopics = lectureTopics.trim() || null;
+    const cleanTopics = lectureTopics.trim();
     const rawLink = lectureYoutubeUrl.trim();
     const extractedId = extractYouTubeId(rawLink);
     const normalizedUrl =
       rawLink || (extractedId ? `https://youtu.be/${extractedId}` : null);
-    const thumbnailUrl = extractedId ? buildYouTubeThumbnail(extractedId) : null;
+    const customImage = lectureImageUrl.trim();
+    const thumbnailUrl =
+      customImage || (extractedId ? buildYouTubeThumbnail(extractedId) : null);
 
     if (editingLectureId) {
       const { data, error } = await supabase
@@ -394,10 +458,13 @@ export default function LecturesPage() {
       }
 
       if (data) {
+        const updated: Lecture = {
+          ...(data as Lecture),
+          instructor_name: cleanInstructor,
+        };
         setLectures((prev) =>
-          prev.map((l) => (l.id === editingLectureId ? (data as Lecture) : l))
+          prev.map((l) => (l.id === editingLectureId ? updated : l))
         );
-        setActiveLectureId(editingLectureId);
         resetLectureForm();
       }
       return;
@@ -432,9 +499,11 @@ export default function LecturesPage() {
     }
 
     if (data) {
-      const created = data as Lecture;
+      const created: Lecture = {
+        ...(data as Lecture),
+        instructor_name: cleanInstructor,
+      };
       setLectures((prev) => [...prev, created]);
-      setActiveLectureId(created.id);
       resetLectureForm();
     }
   }
@@ -447,24 +516,22 @@ export default function LecturesPage() {
       .eq('id', lectureId);
 
     if (!error) {
-      const remaining = lectures.filter((l) => l.id !== lectureId);
-      setLectures(remaining);
+      setLectures((prev) => prev.filter((l) => l.id !== lectureId));
       if (activeLectureId === lectureId) {
-        const nextInChapter = remaining.find(
-          (l) => l.chapter_id === selectedChapterId
-        );
-        setActiveLectureId(nextInChapter ? nextInChapter.id : null);
+        setActiveLectureId(null);
+        setPlayerOpen(false);
       }
     }
   }
 
   const previewVideoId = extractYouTubeId(lectureYoutubeUrl);
+  const previewAvatarSrc =
+    lectureImageUrl.trim() ||
+    (previewVideoId ? buildYouTubeThumbnail(previewVideoId) : null);
 
   return (
     <div className="space-y-6">
-      <BlueTopLoader
-        active={loading || savingChapter || savingLecture}
-      />
+      <BlueTopLoader active={loading || savingChapter || savingLecture} />
 
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -473,7 +540,7 @@ export default function LecturesPage() {
             <button
               type="button"
               onClick={handleBackToChapters}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1d63ed] hover:underline mb-1.5 cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1d63ed] hover:underline mb-2 cursor-pointer"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>All Chapters</span>
@@ -484,16 +551,17 @@ export default function LecturesPage() {
             </p>
           )}
 
-          <h1 className="text-2xl font-bold tracking-tight text-[#0f172a]">
-            {selectedChapter ? selectedChapter.title : 'Course Chapters'}
+          <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-[#0f172a]">
+            {selectedChapter
+              ? `${selectedChapter.order_index || 1}. ${selectedChapter.title}`
+              : 'Course Chapters'}
           </h1>
 
-          <p className="text-sm text-slate-600 mt-1">
-            {selectedChapter
-              ? selectedChapter.description ||
-                'Select a lecture from the list to watch and review topics.'
-              : 'Select a chapter to view its structured lectures and video lessons.'}
-          </p>
+          {selectedChapter?.description && (
+            <p className="text-sm text-slate-600 mt-1">
+              {selectedChapter.description}
+            </p>
+          )}
         </div>
 
         {isAdmin && (
@@ -526,9 +594,11 @@ export default function LecturesPage() {
                   } else {
                     setEditingLectureId(null);
                     setLectureTitle('');
+                    setLectureInstructor('Al-Khwarizmi Faculty');
                     setLectureDuration('');
                     setLectureTopics('');
                     setLectureYoutubeUrl('');
+                    setLectureImageUrl('');
                     setShowLectureForm((v) => !v);
                   }
                   setStatusMsg('');
@@ -574,7 +644,7 @@ export default function LecturesPage() {
               <input
                 required
                 type="text"
-                placeholder="Chapter title (e.g. Foundations of Functions)"
+                placeholder="Chapter title (e.g. Complex Number)"
                 value={chapterTitle}
                 onChange={(e) => setChapterTitle(e.target.value)}
                 className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#1d63ed]"
@@ -643,7 +713,7 @@ export default function LecturesPage() {
                       className="flex items-start sm:items-center gap-4 text-left flex-1 min-w-0 cursor-pointer group"
                     >
                       <span className="h-9 w-9 rounded-xl bg-[#eff6ff] text-[#1d63ed] text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
-                        {String(idx + 1).padStart(2, '0')}
+                        {idx + 1}.
                       </span>
 
                       <div className="min-w-0 flex-1">
@@ -690,12 +760,12 @@ export default function LecturesPage() {
           )}
         </>
       ) : (
-        /* VIEW 2: SELECTED CHAPTER — LECTURE LIST + YOUTUBE PLAYER */
-        <div className="space-y-6">
+        /* VIEW 2: SELECTED CHAPTER — CLICK-TO-RUN VIDEO + CARD LIST */
+        <div className="space-y-5">
           {isAdmin && showLectureForm && (
             <form
               onSubmit={handleSaveLecture}
-              className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3"
+              className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4"
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold text-[#0f172a]">
@@ -717,46 +787,94 @@ export default function LecturesPage() {
                 <input
                   required
                   type="text"
-                  placeholder="Lecture title"
+                  placeholder="Lecture title (e.g. Complex number foundation)"
                   value={lectureTitle}
                   onChange={(e) => setLectureTitle(e.target.value)}
                   className="sm:col-span-2 px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#1d63ed]"
                 />
                 <input
                   type="text"
-                  placeholder="Duration (e.g. 24 min)"
+                  placeholder="Duration (e.g. 7:38)"
                   value={lectureDuration}
                   onChange={(e) => setLectureDuration(e.target.value)}
                   className="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#1d63ed]"
                 />
               </div>
 
-              <input
-                type="text"
-                placeholder="YouTube URL or Video ID (e.g. https://youtu.be/...)"
-                value={lectureYoutubeUrl}
-                onChange={(e) => setLectureYoutubeUrl(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#1d63ed]"
-              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  placeholder="Instructor / Faculty label (e.g. Al-Khwarizmi Faculty)"
+                  value={lectureInstructor}
+                  onChange={(e) => setLectureInstructor(e.target.value)}
+                  className="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#1d63ed]"
+                />
+                <input
+                  type="text"
+                  placeholder="YouTube URL or Video ID (https://youtu.be/...)"
+                  value={lectureYoutubeUrl}
+                  onChange={(e) => setLectureYoutubeUrl(e.target.value)}
+                  className="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#1d63ed]"
+                />
+              </div>
 
-              {lectureYoutubeUrl.trim() && (
-                <p className="text-[11px] text-slate-500">
-                  {previewVideoId ? (
-                    <span className="text-emerald-700 font-medium">
-                      YouTube video detected (ID: {previewVideoId})
-                    </span>
-                  ) : (
-                    <span>
-                      Enter a valid YouTube watch link, share link, or 11-character
-                      video ID.
-                    </span>
+              {/* Custom Image URL + File Upload for Circular Card Image */}
+              <div className="rounded-xl border border-slate-200/90 bg-[#fafbfc] p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0f172a]">
+                    <ImagePlus className="h-4 w-4 text-[#1d63ed]" />
+                    <span>Lecture / Avatar Image (optional)</span>
+                  </span>
+
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:border-[#1d63ed] hover:text-[#1d63ed] transition cursor-pointer">
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>Upload Image</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageFileChange}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="h-12 w-12 rounded-full bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                    {previewAvatarSrc ? (
+                      <img
+                        src={previewAvatarSrc}
+                        alt="Lecture preview"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <PlayCircle className="h-5 w-5 text-slate-400" />
+                    )}
+                  </div>
+
+                  <input
+                    type="text"
+                    placeholder="Paste image URL or upload a file (defaults to YouTube thumbnail)"
+                    value={lectureImageUrl}
+                    onChange={(e) => setLectureImageUrl(e.target.value)}
+                    className="flex-1 px-3.5 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#1d63ed]"
+                  />
+
+                  {lectureImageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setLectureImageUrl('')}
+                      aria-label="Clear custom image"
+                      className="p-2 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
                   )}
-                </p>
-              )}
+                </div>
+              </div>
 
               <textarea
                 rows={2}
-                placeholder="Topics covered (comma-separated, e.g. Domain, Range, Composition)"
+                placeholder="Topics covered (e.g. Foundation of complex number)"
                 value={lectureTopics}
                 onChange={(e) => setLectureTopics(e.target.value)}
                 className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#1d63ed]"
@@ -785,6 +903,59 @@ export default function LecturesPage() {
             </form>
           )}
 
+          {/* Active Video Player (runs immediately when a lecture is clicked) */}
+          {playerOpen && activeLecture && (
+            <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden">
+              <div className="px-5 py-3.5 bg-[#fafbfc] border-b border-slate-200/80 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#1d63ed]">
+                    Now Playing • {selectedChapter.title}
+                  </p>
+                  <h2 className="text-base sm:text-lg font-bold text-[#0f172a] truncate">
+                    {activeLecture.title}
+                  </h2>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {activeLecture.duration && (
+                    <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 px-3 py-1 rounded-full tabular-nums">
+                      <Clock className="h-3.5 w-3.5 text-slate-400" />
+                      {activeLecture.duration}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleClosePlayer}
+                    aria-label="Close video player"
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-[#0f172a] transition cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="aspect-video w-full bg-slate-950 relative">
+                {activeVideoId ? (
+                  <iframe
+                    key={`${activeLecture.id}-${activeVideoId}`}
+                    src={buildYouTubeEmbedUrl(activeVideoId, true)}
+                    title={activeLecture.title}
+                    className="w-full h-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                  />
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 p-6 text-center">
+                    <Video className="h-8 w-8 mb-2 opacity-60" />
+                    <p className="text-xs font-medium text-slate-300">
+                      No YouTube video attached to this lecture yet.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {loading ? (
             <BlueInlineLoader label="Loading lectures..." />
           ) : chapterLectures.length === 0 ? (
@@ -800,156 +971,146 @@ export default function LecturesPage() {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left Column: Lectures in Chapter */}
-              <div className="lg:col-span-5 bg-white border border-slate-200/90 rounded-2xl divide-y divide-slate-200/80 overflow-hidden">
-                <div className="px-4 py-3 bg-slate-50/70 border-b border-slate-200/80 flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Lectures ({chapterLectures.length})
-                  </span>
-                </div>
+            <div className="space-y-4">
+              {chapterLectures.map((lec, index) => {
+                const isPlaying = playerOpen && activeLecture?.id === lec.id;
+                const lecVideoId =
+                  lec.youtube_id || extractYouTubeId(lec.youtube_url);
+                const avatarSrc =
+                  lec.thumbnail_url ||
+                  (lecVideoId ? buildYouTubeThumbnail(lecVideoId) : null);
+                const topics = splitTopics(lec.topics_covered);
+                const formattedDate = formatLectureDate(lec.created_at);
+                const instructorLabel =
+                  lec.instructor_name || 'Al-Khwarizmi Faculty';
 
-                {chapterLectures.map((lec, index) => {
-                  const isSelected = activeLecture?.id === lec.id;
-                  const lecVideoId =
-                    lec.youtube_id || extractYouTubeId(lec.youtube_url);
-                  const thumbSrc =
-                    lec.thumbnail_url ||
-                    (lecVideoId ? buildYouTubeThumbnail(lecVideoId) : null);
-
-                  return (
+                return (
+                  <div
+                    key={lec.id}
+                    className={`bg-white rounded-2xl border transition px-5 py-5 sm:px-7 flex items-start justify-between gap-4 ${
+                      isPlaying
+                        ? 'border-[#1d63ed] ring-2 ring-[#1d63ed]/15'
+                        : 'border-slate-200/90 hover:border-slate-300'
+                    }`}
+                  >
                     <div
-                      key={lec.id}
-                      className={`p-3.5 flex items-start justify-between gap-2.5 transition ${
-                        isSelected ? 'bg-[#eff6ff]/70' : 'hover:bg-slate-50/70'
-                      }`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => handleRunLecture(lec)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleRunLecture(lec);
+                        }
+                      }}
+                      className="flex items-start sm:items-center gap-4 sm:gap-6 flex-1 min-w-0 cursor-pointer group"
                     >
-                      <button
-                        type="button"
-                        onClick={() => setActiveLectureId(lec.id)}
-                        className="flex items-start gap-3 text-left flex-1 min-w-0 cursor-pointer"
-                      >
-                        <div className="relative h-14 w-24 rounded-lg bg-slate-100 border border-slate-200/80 overflow-hidden shrink-0 flex items-center justify-center">
-                          {thumbSrc ? (
+                      {/* Index Number ("1:") */}
+                      <span className="text-base sm:text-lg font-bold text-[#0f172a] tabular-nums pt-3 sm:pt-0 shrink-0 w-6">
+                        {index + 1}:
+                      </span>
+
+                      {/* Circular Image / Avatar with Play Badge */}
+                      <div className="relative h-16 w-16 sm:h-20 sm:w-20 shrink-0">
+                        <div className="h-full w-full rounded-full bg-red-700 border border-slate-200 overflow-hidden flex items-center justify-center">
+                          {avatarSrc ? (
                             <img
-                              src={thumbSrc}
+                              src={avatarSrc}
                               alt={lec.title}
                               className="h-full w-full object-cover"
                             />
                           ) : (
-                            <PlayCircle className="h-5 w-5 text-slate-400" />
+                            <span className="text-white font-extrabold text-lg tracking-tight">
+                              AK
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className={`absolute bottom-0 right-0 h-7 w-7 rounded-full flex items-center justify-center border-2 border-white transition ${
+                            isPlaying
+                              ? 'bg-[#1d63ed] text-white'
+                              : 'bg-blue-50 text-[#1d63ed] group-hover:bg-[#1d63ed] group-hover:text-white'
+                          }`}
+                        >
+                          <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
+                        </span>
+                      </div>
+
+                      {/* Lecture Title, Topics Covered & Meta Row */}
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="text-lg sm:text-[21px] font-bold tracking-tight text-[#0f172a] group-hover:text-[#1d63ed] transition">
+                            {lec.title}
+                          </h2>
+                          {isPlaying && (
+                            <span className="text-[11px] font-semibold text-[#1d63ed] bg-[#eff6ff] px-2.5 py-0.5 rounded-full">
+                              Playing
+                            </span>
                           )}
                         </div>
 
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#1d63ed] tabular-nums">
-                            <span>Lecture {index + 1}</span>
-                            {lec.duration && (
-                              <>
-                                <span className="text-slate-300">•</span>
-                                <span className="text-slate-500 font-medium inline-flex items-center gap-1">
-                                  <Clock className="h-3 w-3" />
-                                  {lec.duration}
-                                </span>
-                              </>
-                            )}
-                          </div>
-
-                          <p
-                            className={`text-sm font-bold leading-snug mt-0.5 line-clamp-2 ${
-                              isSelected ? 'text-[#1d63ed]' : 'text-[#0f172a]'
-                            }`}
-                          >
-                            {lec.title}
-                          </p>
-                        </div>
-                      </button>
-
-                      {isAdmin && (
-                        <div className="flex flex-col gap-0.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => openEditLecture(lec)}
-                            aria-label="Edit lecture"
-                            className="p-1 rounded-lg text-slate-400 hover:text-[#1d63ed] hover:bg-blue-50 transition cursor-pointer"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteLecture(lec.id)}
-                            aria-label="Delete lecture"
-                            className="p-1 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Right Column: Active Lecture Video Player & Topics */}
-              <div className="lg:col-span-7 bg-white border border-slate-200/90 rounded-2xl overflow-hidden">
-                {activeLecture ? (
-                  <div>
-                    <div className="aspect-video w-full bg-slate-950 relative">
-                      {activeVideoId ? (
-                        <iframe
-                          key={activeVideoId}
-                          src={buildYouTubeEmbedUrl(activeVideoId)}
-                          title={activeLecture.title}
-                          className="w-full h-full border-0"
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                          allowFullScreen
-                        />
-                      ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 p-6 text-center">
-                          <Video className="h-8 w-8 mb-2 opacity-60" />
-                          <p className="text-xs font-medium text-slate-300">
-                            No YouTube video attached to this lecture yet.
-                          </p>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="p-5 sm:p-6 space-y-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="text-lg font-bold text-[#0f172a]">
-                          {activeLecture.title}
-                        </h2>
-                        {activeLecture.duration && (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 bg-slate-100 px-3 py-1 rounded-full">
-                            <Clock className="h-3.5 w-3.5 text-slate-400" />
-                            {activeLecture.duration}
-                          </span>
-                        )}
-                      </div>
-
-                      {splitTopics(activeLecture.topics_covered).length > 0 && (
-                        <div className="space-y-2 pt-2 border-t border-slate-100">
-                          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                            Topics Covered
-                          </p>
-                          <div className="flex flex-wrap gap-2">
-                            {splitTopics(activeLecture.topics_covered).map(
-                              (topic, i) => (
-                                <span
-                                  key={`${topic}-${i}`}
-                                  className="text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200/80 px-3 py-1 rounded-full"
+                        {topics.length > 0 && (
+                          <div className="pt-0.5">
+                            <p className="text-xs sm:text-sm font-medium text-slate-600">
+                              Topics Covered:
+                            </p>
+                            <ul className="mt-1 space-y-0.5 pl-4 list-disc marker:text-slate-400">
+                              {topics.map((topic, tIdx) => (
+                                <li
+                                  key={`${topic}-${tIdx}`}
+                                  className="text-xs sm:text-sm text-slate-700"
                                 >
                                   {topic}
-                                </span>
-                              )
-                            )}
+                                </li>
+                              ))}
+                            </ul>
                           </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-1.5 text-xs text-slate-500">
+                          <span>{instructorLabel}</span>
+                          {formattedDate && (
+                            <>
+                              <span aria-hidden="true">•</span>
+                              <span>{formattedDate}</span>
+                            </>
+                          )}
+                          {lec.duration && (
+                            <>
+                              <span aria-hidden="true">•</span>
+                              <span className="inline-flex items-center gap-1 text-[#1d63ed] font-medium tabular-nums">
+                                <Clock className="h-3.5 w-3.5" />
+                                {lec.duration}
+                              </span>
+                            </>
+                          )}
                         </div>
-                      )}
+                      </div>
                     </div>
+
+                    {isAdmin && (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openEditLecture(lec)}
+                          aria-label="Edit lecture"
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-[#1d63ed] hover:bg-blue-50 transition cursor-pointer"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteLecture(lec.id)}
+                          aria-label="Delete lecture"
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    )}
                   </div>
-                ) : null}
-              </div>
+                );
+              })}
             </div>
           )}
         </div>
