@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { getSupabaseBrowserClient } from '@/app/lib/supabase/supabase-browser';
 import { useDashboardAuth } from './dashboard-context';
+import { BlueInlineLoader, BlueTopLoader } from './blue-loader';
 
 interface SectionCard {
   key: 'lectures' | 'articles' | 'resources' | 'competitions' | 'shortCourses';
@@ -135,69 +136,83 @@ export default function DashboardOverviewPage() {
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const loadCounts = useCallback(async () => {
-    if (!supabase) {
-      setLoadingCounts(false);
-      return;
-    }
-    try {
-      const [lecRes, artRes, resRes, tstRes, crsRes] = await Promise.all([
-        supabase.from('lectures').select('id', { count: 'exact', head: true }),
-        supabase.from('articles').select('id', { count: 'exact', head: true }),
-        supabase.from('resources').select('id', { count: 'exact', head: true }),
-        supabase.from('tests').select('id', { count: 'exact', head: true }),
-        supabase
-          .from('short_courses')
-          .select('id', { count: 'exact', head: true }),
-      ]);
-
-      setCounts({
-        lectures: lecRes.count ?? 0,
-        articles: artRes.count ?? 0,
-        resources: resRes.count ?? 0,
-        competitions: tstRes.count ?? 0,
-        shortCourses: crsRes.count ?? 0,
-      });
-    } catch (err) {
-      console.error('Failed to load section counts:', err);
-    } finally {
-      setLoadingCounts(false);
-    }
-  }, [supabase]);
-
-  const loadAdminUpdates = useCallback(async () => {
-    const localItems = readLocalUpdates();
-
-    if (!supabase) {
-      setUpdates(localItems);
-      setLoadingUpdates(false);
-      return;
-    }
-
-    try {
-      const { data, error } = await supabase
-        .from('updates')
-        .select('id, title, message, created_at')
-        .order('created_at', { ascending: false })
-        .limit(20);
-
-      if (error) {
-        // Fallback smoothly to local updates if the table hasn't been created yet
-        setUpdates(localItems);
-      } else {
-        setUpdates(data || []);
-      }
-    } catch {
-      setUpdates(localItems);
-    } finally {
-      setLoadingUpdates(false);
-    }
-  }, [supabase]);
-
   useEffect(() => {
-    loadCounts();
-    loadAdminUpdates();
-  }, [loadCounts, loadAdminUpdates]);
+    let cancelled = false;
+
+    async function fetchCountsAndUpdates() {
+      const localItems = readLocalUpdates();
+
+      if (!supabase) {
+        await Promise.resolve();
+        if (!cancelled) {
+          setUpdates(localItems);
+          setLoadingCounts(false);
+          setLoadingUpdates(false);
+        }
+        return;
+      }
+
+      try {
+        const [lecRes, artRes, resRes, tstRes, crsRes] = await Promise.all([
+          supabase.from('lectures').select('id', { count: 'exact', head: true }),
+          supabase.from('articles').select('id', { count: 'exact', head: true }),
+          supabase
+            .from('resources')
+            .select('id', { count: 'exact', head: true }),
+          supabase.from('tests').select('id', { count: 'exact', head: true }),
+          supabase
+            .from('short_courses')
+            .select('id', { count: 'exact', head: true }),
+        ]);
+
+        if (!cancelled) {
+          setCounts({
+            lectures: lecRes.count ?? 0,
+            articles: artRes.count ?? 0,
+            resources: resRes.count ?? 0,
+            competitions: tstRes.count ?? 0,
+            shortCourses: crsRes.count ?? 0,
+          });
+        }
+      } catch (err) {
+        console.error('Failed to load section counts:', err);
+      } finally {
+        if (!cancelled) {
+          setLoadingCounts(false);
+        }
+      }
+
+      try {
+        const { data, error } = await supabase
+          .from('updates')
+          .select('id, title, message, created_at')
+          .order('created_at', { ascending: false })
+          .limit(20);
+
+        if (!cancelled) {
+          if (error) {
+            setUpdates(localItems);
+          } else {
+            setUpdates((data as AdminUpdateItem[]) || []);
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setUpdates(localItems);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadingUpdates(false);
+        }
+      }
+    }
+
+    void fetchCountsAndUpdates();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase]);
 
   async function handlePublishUpdate(e: React.FormEvent) {
     e.preventDefault();
@@ -220,7 +235,7 @@ export default function DashboardOverviewPage() {
           .single();
 
         if (!error && data) {
-          setUpdates((prev) => [data, ...prev]);
+          setUpdates((prev) => [data as AdminUpdateItem, ...prev]);
           setTitle('');
           setMessage('');
           setShowForm(false);
@@ -265,6 +280,8 @@ export default function DashboardOverviewPage() {
 
   return (
     <div className="space-y-8">
+      <BlueTopLoader active={loadingCounts || loadingUpdates || submitting} />
+
       {/* Section Cards Grid */}
       <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
         {SECTION_CARDS.map((card) => {
@@ -298,10 +315,10 @@ export default function DashboardOverviewPage() {
               </div>
 
               <div className="mt-6 pt-4 border-t border-slate-100 inline-flex items-center gap-1.5 text-xs font-semibold text-[#1d63ed]">
-                  <span>{card.cta}</span>
-                  <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
-                </div>
-              </Link>
+                <span>{card.cta}</span>
+                <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </div>
+            </Link>
           );
         })}
       </section>
@@ -367,45 +384,47 @@ export default function DashboardOverviewPage() {
           </form>
         )}
 
-        <div className="bg-white border border-slate-200/90 rounded-2xl divide-y divide-slate-200/80">
-          {loadingUpdates ? (
-            <div className="p-6 text-xs text-slate-500">Loading updates...</div>
-          ) : updates.length === 0 ? (
-            <div className="p-6 text-xs text-slate-500">No updates yet.</div>
-          ) : (
-            updates.map((item) => (
-              <div
-                key={item.id}
-                className="p-5 sm:px-6 flex items-start justify-between gap-4"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                    <h3 className="text-sm font-bold text-[#0f172a]">
-                      {item.title}
-                    </h3>
-                    <span className="text-xs text-slate-400 shrink-0 tabular-nums">
-                      {formatDateTime(item.created_at)}
-                    </span>
+        {loadingUpdates ? (
+          <BlueInlineLoader label="Loading updates..." />
+        ) : (
+          <div className="bg-white border border-slate-200/90 rounded-2xl divide-y divide-slate-200/80">
+            {updates.length === 0 ? (
+              <div className="p-6 text-xs text-slate-500">No updates yet.</div>
+            ) : (
+              updates.map((item) => (
+                <div
+                  key={item.id}
+                  className="p-5 sm:px-6 flex items-start justify-between gap-4"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                      <h3 className="text-sm font-bold text-[#0f172a]">
+                        {item.title}
+                      </h3>
+                      <span className="text-xs text-slate-400 shrink-0 tabular-nums">
+                        {formatDateTime(item.created_at)}
+                      </span>
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                      {item.message}
+                    </p>
                   </div>
-                  <p className="text-xs sm:text-sm text-slate-600 mt-1">
-                    {item.message}
-                  </p>
-                </div>
 
-                {isAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteUpdate(item)}
-                    aria-label="Delete update"
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer shrink-0"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-            ))
-          )}
-        </div>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteUpdate(item)}
+                      aria-label="Delete update"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        )}
       </section>
     </div>
   );

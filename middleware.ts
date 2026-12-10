@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 
-export function middleware(request: { nextUrl: { clone?: any; pathname?: any; }; cookies: { get: (arg0: string) => { (): any; new(): any; value: string; }; }; }) {
+export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isLoggedIn = request.cookies.get("alkh_auth")?.value === "1";
 

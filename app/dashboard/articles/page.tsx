@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { getSupabaseBrowserClient } from '@/app/lib/supabase/supabase-browser';
 import { useDashboardAuth } from '../dashboard-context';
+import { BlueInlineLoader, BlueTopLoader } from '../blue-loader';
 
 interface Article {
   id: string;
@@ -103,47 +104,59 @@ export default function ArticlesPage() {
     setStatusMsg('');
   }, []);
 
-  const loadArticles = useCallback(async () => {
-    if (!supabase) {
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from('articles')
-        .select(
-          'id, slug, title, summary, content, category, read_time, created_at'
-        )
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        setStatusMsg(error.message);
-      } else {
-        const rows = (data || []) as ArticleRow[];
-        const normalized: Article[] = rows.map((row: ArticleRow) => ({
-          id: row.id,
-          slug: row.slug || buildSlug(row.title || 'article'),
-          title: row.title,
-          summary: row.summary ?? null,
-          content: row.content || '',
-          category: row.category || 'First Principles',
-          read_time: row.read_time || estimateReadTime(row.content || ''),
-          created_at: row.created_at,
-        }));
-        setArticles(normalized);
-      }
-    } catch (err) {
-      console.error('Error loading articles:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [supabase]);
-
   useEffect(() => {
-    loadArticles();
-  }, [loadArticles]);
+    let cancelled = false;
+
+    async function fetchArticles() {
+      if (!supabase) {
+        await Promise.resolve();
+        if (!cancelled) {
+          setLoading(false);
+        }
+        return;
+      }
+
+      try {
+        const { data, error } = await supabase
+          .from('articles')
+          .select(
+            'id, slug, title, summary, content, category, read_time, created_at'
+          )
+          .order('created_at', { ascending: false });
+
+        if (cancelled) return;
+
+        if (error) {
+          setStatusMsg(error.message);
+        } else {
+          const rows = (data || []) as ArticleRow[];
+          const normalized: Article[] = rows.map((row: ArticleRow) => ({
+            id: row.id,
+            slug: row.slug || buildSlug(row.title || 'article'),
+            title: row.title,
+            summary: row.summary ?? null,
+            content: row.content || '',
+            category: row.category || 'First Principles',
+            read_time: row.read_time || estimateReadTime(row.content || ''),
+            created_at: row.created_at,
+          }));
+          setArticles(normalized);
+        }
+      } catch (err) {
+        console.error('Error loading articles:', err);
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void fetchArticles();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase]);
 
   const selectedArticle = useMemo(
     () => articles.find((a) => a.id === selectedArticleId) || null,
@@ -264,6 +277,8 @@ export default function ArticlesPage() {
 
   return (
     <div className="space-y-6">
+      <BlueTopLoader active={loading || saving} />
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -451,9 +466,7 @@ export default function ArticlesPage() {
         </article>
       ) : /* ARTICLES LIST VIEW */
       loading ? (
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 text-xs text-slate-500">
-          Loading articles...
-        </div>
+        <BlueInlineLoader label="Loading articles..." />
       ) : articles.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center">
           <BookOpen className="h-6 w-6 text-slate-400 mx-auto mb-2" />

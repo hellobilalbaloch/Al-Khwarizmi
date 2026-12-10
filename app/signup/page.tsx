@@ -1,9 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { Eye, EyeOff } from "lucide-react";
 import logo from "@/public/al-khwarizmi.svg";
-import { supabase } from "@/app/lib/supabase/client";
+import { getSupabaseBrowserClient } from "@/app/lib/supabase/supabase-browser";
+
+export const dynamic = "force-dynamic";
 
 const logoSrc = typeof logo === "string" ? logo : logo.src;
 
@@ -82,15 +85,20 @@ function getFriendlySignupError(error: AuthErrorLike | null | undefined): string
 }
 
 export default function SignupPage() {
+  const supabase = useMemo(() => getSupabaseBrowserClient(), []);
+
   const [fullName, setFullName] = useState<string>("");
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
+  const [showPassword, setShowPassword] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [signupComplete, setSignupComplete] = useState<boolean>(false);
 
   const handleSignup = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (loading) return;
+
     setErrorMsg(null);
 
     const emailValidationError = validateRealEmail(email);
@@ -99,15 +107,27 @@ export default function SignupPage() {
       return;
     }
 
+    if (!supabase) {
+      setErrorMsg(
+        "Authentication service is not configured. Please check environment variables."
+      );
+      return;
+    }
+
     setLoading(true);
 
     try {
       const normalizedEmail = email.trim().toLowerCase();
+      const emailRedirectTo =
+        typeof window !== "undefined"
+          ? `${window.location.origin}/login`
+          : undefined;
+
       const { data, error } = await supabase.auth.signUp({
         email: normalizedEmail,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/login`,
+          emailRedirectTo,
           data: {
             full_name: fullName.trim(),
           },
@@ -256,26 +276,41 @@ export default function SignupPage() {
                 >
                   Password
                 </label>
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    if (errorMsg) setErrorMsg(null);
-                  }}
-                  placeholder="Create a password (min. 6 characters)"
-                  className="mt-1.5 h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-[15px] text-[#0B2239] placeholder:text-[#94A3B8] transition-colors focus:border-[#2060E8] focus:outline-none focus:ring-2 focus:ring-[#2060E8]/20"
-                />
+                <div className="relative mt-1.5">
+                  <input
+                    id="password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (errorMsg) setErrorMsg(null);
+                    }}
+                    placeholder="Create a password (min. 6 characters)"
+                    className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white pl-3.5 pr-11 text-[15px] text-[#0B2239] placeholder:text-[#94A3B8] transition-colors focus:border-[#2060E8] focus:outline-none focus:ring-2 focus:ring-[#2060E8]/20"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute inset-y-0 right-0 flex items-center pr-3 text-[#64748B] hover:text-[#0B2239] cursor-pointer"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
               </div>
 
               <button
                 type="submit"
                 disabled={loading}
+                aria-busy={loading}
                 className="mt-2 h-11 w-full cursor-pointer rounded-full bg-[#2060E8] px-6 text-[15px] font-semibold text-white transition-colors hover:bg-[#184EC4] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading ? "Creating account..." : "Create account"}

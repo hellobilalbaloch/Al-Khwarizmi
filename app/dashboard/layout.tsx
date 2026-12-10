@@ -123,18 +123,26 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [mobileOpen, setMobileOpen] = useState<boolean>(false);
 
   useEffect(() => {
-    setNavigating(true);
-    const timer = window.setTimeout(() => {
+    const startTimer = window.setTimeout(() => {
+      setNavigating(true);
+    }, 0);
+    const endTimer = window.setTimeout(() => {
       setNavigating(false);
     }, 320);
-    return () => window.clearTimeout(timer);
+
+    return () => {
+      window.clearTimeout(startTimer);
+      window.clearTimeout(endTimer);
+    };
   }, [pathname]);
 
   useEffect(() => {
     const client = supabase;
     if (!client) {
-      setLoadingUser(false);
-      return;
+      const timer = window.setTimeout(() => {
+        setLoadingUser(false);
+      }, 0);
+      return () => window.clearTimeout(timer);
     }
 
     let active = true;
@@ -220,7 +228,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       }
     }
 
-    syncSession();
+    void syncSession();
 
     const {
       data: { subscription },

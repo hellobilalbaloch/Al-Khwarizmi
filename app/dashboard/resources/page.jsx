@@ -1,13 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ExternalLink, Plus, Trash2, X } from 'lucide-react';
 import { getSupabaseBrowserClient } from '@/app/lib/supabase/supabase-browser';
 import { useDashboardAuth } from '../dashboard-context';
+import { BlueInlineLoader, BlueTopLoader } from '../blue-loader';
 
 export default function ResourcesPage() {
   const { isAdmin } = useDashboardAuth();
-  const supabase = getSupabaseBrowserClient();
+  const supabase = useMemo(() => getSupabaseBrowserClient(), []);
 
   const [resources, setResources] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -20,27 +21,55 @@ export default function ResourcesPage() {
     description: '',
   });
 
-  const loadResources = useCallback(async () => {
-    if (!supabase) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
+  const refreshResources = useCallback(async () => {
+    if (!supabase) return;
     const { data, error } = await supabase
       .from('resources')
       .select('*')
       .order('created_at', { ascending: false });
-    if (!error && data) setResources(data);
-    setLoading(false);
+    if (!error && data) {
+      setResources(data);
+    }
   }, [supabase]);
 
   useEffect(() => {
-    loadResources();
-  }, [loadResources]);
+    let cancelled = false;
+
+    async function fetchResources() {
+      if (!supabase) {
+        await Promise.resolve();
+        if (!cancelled) {
+          setLoading(false);
+        }
+        return;
+      }
+
+      try {
+        const { data, error } = await supabase
+          .from('resources')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (!cancelled && !error && data) {
+          setResources(data);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void fetchResources();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase]);
 
   async function handleAdd(e) {
     e.preventDefault();
-    if (!supabase || !isAdmin) return;
+    if (!supabase || !isAdmin || saving) return;
     setSaving(true);
     const { error } = await supabase.from('resources').insert({
       title: form.title.trim(),
@@ -57,18 +86,22 @@ export default function ResourcesPage() {
         description: '',
       });
       setShowForm(false);
-      loadResources();
+      await refreshResources();
     }
   }
 
   async function handleDelete(id) {
     if (!supabase || !isAdmin) return;
     const { error } = await supabase.from('resources').delete().eq('id', id);
-    if (!error) loadResources();
+    if (!error) {
+      await refreshResources();
+    }
   }
 
   return (
     <div className="space-y-6">
+      <BlueTopLoader active={loading || saving} />
+
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <span className="text-[11px] font-semibold uppercase tracking-widest text-[#1d63ed]">
@@ -144,9 +177,7 @@ export default function ResourcesPage() {
       )}
 
       {loading ? (
-        <div className="bg-white border border-slate-200 rounded-2xl p-8 text-sm text-slate-500">
-          Loading resources...
-        </div>
+        <BlueInlineLoader label="Loading resources..." />
       ) : resources.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-2xl p-8">
           <h2 className="text-lg font-bold text-[#0f172a]">

@@ -1,9 +1,12 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { Eye, EyeOff } from "lucide-react";
 import logo from "@/public/al-khwarizmi.svg";
-import { supabase } from "@/app/lib/supabase/client";
+import { getSupabaseBrowserClient } from "@/app/lib/supabase/supabase-browser";
+
+export const dynamic = "force-dynamic";
 
 const logoSrc = typeof logo === "string" ? logo : logo.src;
 const DASHBOARD_PATH = "/dashboard";
@@ -62,8 +65,11 @@ function sanitizeNextPath(rawNext: string | null): string {
 }
 
 export default function LoginPage() {
+  const supabase = useMemo(() => getSupabaseBrowserClient(), []);
+
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
+  const [showPassword, setShowPassword] = useState<boolean>(false);
   const [redirectTarget, setRedirectTarget] = useState<string>(DASHBOARD_PATH);
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -75,7 +81,17 @@ export default function LoginPage() {
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (loading) return;
+
     setErrorMsg(null);
+
+    if (!supabase) {
+      setErrorMsg(
+        "Authentication service is not configured. Please check environment variables."
+      );
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -137,6 +153,7 @@ export default function LoginPage() {
 
         <form
           onSubmit={handleLogin}
+          noValidate={false}
           className="mt-8 space-y-5 border-t border-[#E5E7EB] pt-7"
         >
           {errorMsg && (
@@ -178,25 +195,40 @@ export default function LoginPage() {
             >
               Password
             </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                if (errorMsg) setErrorMsg(null);
-              }}
-              placeholder="Enter your password"
-              className="mt-1.5 h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-[15px] text-[#0B2239] placeholder:text-[#94A3B8] transition-colors focus:border-[#2060E8] focus:outline-none focus:ring-2 focus:ring-[#2060E8]/20"
-            />
+            <div className="relative mt-1.5">
+              <input
+                id="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (errorMsg) setErrorMsg(null);
+                }}
+                placeholder="Enter your password"
+                className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white pl-3.5 pr-11 text-[15px] text-[#0B2239] placeholder:text-[#94A3B8] transition-colors focus:border-[#2060E8] focus:outline-none focus:ring-2 focus:ring-[#2060E8]/20"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute inset-y-0 right-0 flex items-center pr-3 text-[#64748B] hover:text-[#0B2239] cursor-pointer"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
           </div>
 
           <button
             type="submit"
             disabled={loading}
+            aria-busy={loading}
             className="mt-2 h-11 w-full cursor-pointer rounded-full bg-[#2060E8] px-6 text-[15px] font-semibold text-white transition-colors hover:bg-[#184EC4] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? "Signing in..." : "Log in"}
