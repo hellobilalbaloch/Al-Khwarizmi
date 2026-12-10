@@ -6,8 +6,6 @@ import { Eye, EyeOff } from "lucide-react";
 import logo from "@/public/al-khwarizmi.svg";
 import { getSupabaseBrowserClient } from "@/app/lib/supabase/supabase-browser";
 
-export const dynamic = "force-dynamic";
-
 const logoSrc = typeof logo === "string" ? logo : logo.src;
 
 const BLOCKED_EMAIL_DOMAINS = new Set([

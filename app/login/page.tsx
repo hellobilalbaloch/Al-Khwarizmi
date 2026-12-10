@@ -1,12 +1,10 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
 import logo from "@/public/al-khwarizmi.svg";
 import { getSupabaseBrowserClient } from "@/app/lib/supabase/supabase-browser";
-
-export const dynamic = "force-dynamic";
 
 const logoSrc = typeof logo === "string" ? logo : logo.src;
 const DASHBOARD_PATH = "/dashboard";
@@ -64,20 +62,21 @@ function sanitizeNextPath(rawNext: string | null): string {
   return DASHBOARD_PATH;
 }
 
+function getInitialRedirectTarget(): string {
+  if (typeof window === "undefined") return DASHBOARD_PATH;
+  const params = new URLSearchParams(window.location.search);
+  return sanitizeNextPath(params.get("next"));
+}
+
 export default function LoginPage() {
   const supabase = useMemo(() => getSupabaseBrowserClient(), []);
 
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [showPassword, setShowPassword] = useState<boolean>(false);
-  const [redirectTarget, setRedirectTarget] = useState<string>(DASHBOARD_PATH);
+  const [redirectTarget] = useState<string>(getInitialRedirectTarget);
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    setRedirectTarget(sanitizeNextPath(params.get("next")));
-  }, []);
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
