@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import logo from "@/app/components/al-khwarizmi.svg";
+import logo from "@/public/al-khwarizmi.svg";
 import { supabase } from "@/app/lib/supabase/client";
 
 const logoSrc = typeof logo === "string" ? logo : logo.src;

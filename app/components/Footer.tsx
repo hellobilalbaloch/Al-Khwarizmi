@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import logo from "./al-khwarizmi.svg";
+import logo from "@/public/al-khwarizmi.svg";
 
 const primaryLinks = [
   { label: "Lectures", href: "/#lectures" },

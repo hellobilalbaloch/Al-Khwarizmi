@@ -132,3 +132,19 @@ html {
     @apply font-sans;
   }
 }
+
+@keyframes blueSweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(35%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.animate-blue-sweep {
+  animation: blueSweep 0.85s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
