@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import {
   ChevronLeft,
@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { getSupabaseBrowserClient } from '@/app/lib/supabase/supabase-browser';
 import { DashboardProvider } from './dashboard-context';
-import { BlueTopLoader } from './blue-loader';
+import { BlueInlineLoader, BlueTopLoader } from './blue-loader';
 
 interface NavItem {
   href: string;
@@ -106,6 +106,7 @@ function clearClientAuthStorage(): void {
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const supabase: BrowserSupabaseClient = useMemo(
     () => getSupabaseBrowserClient(),
     []
@@ -121,6 +122,17 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
 
   const [collapsed, setCollapsed] = useState<boolean>(false);
   const [mobileOpen, setMobileOpen] = useState<boolean>(false);
+
+  const redirectToLogin = useCallback(() => {
+    clearClientAuthStorage();
+    setUser(null);
+    setUserEmail('');
+    setIsAdmin(false);
+    setRoleError('');
+    setLoadingUser(false);
+    const nextParam = pathname ? `?next=${encodeURIComponent(pathname)}` : '';
+    router.replace(`/login${nextParam}`);
+  }, [pathname, router]);
 
   useEffect(() => {
     const startTimer = window.setTimeout(() => {
@@ -140,21 +152,15 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     const client = supabase;
     if (!client) {
       const timer = window.setTimeout(() => {
-        setLoadingUser(false);
+        redirectToLogin();
       }, 0);
       return () => window.clearTimeout(timer);
     }
 
     let active = true;
 
-    async function resolveRole(currentUser: User | null): Promise<boolean> {
-      if (!client || !currentUser) {
-        if (active) {
-          setIsAdmin(false);
-          setRoleError('');
-        }
-        return false;
-      }
+    async function resolveRole(currentUser: User): Promise<boolean> {
+      if (!client) return false;
 
       const metaRole =
         currentUser.app_metadata?.role || currentUser.user_metadata?.role;
@@ -203,27 +209,43 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       }
     }
 
+    async function applyAuthenticatedUser(nextUser: User | null): Promise<void> {
+      if (!active) return;
+
+      if (!nextUser || !nextUser.email_confirmed_at) {
+        redirectToLogin();
+        return;
+      }
+
+      if (typeof document !== 'undefined') {
+        document.cookie = 'alkh_auth=1; path=/; max-age=604800; SameSite=Lax';
+      }
+
+      setUser(nextUser);
+      setUserEmail((nextUser.email || '').trim());
+      await resolveRole(nextUser);
+
+      if (active) {
+        setLoadingUser(false);
+      }
+    }
+
     async function syncSession(): Promise<void> {
       if (!client) return;
       try {
         const { data, error } = await client.auth.getUser();
-        let currentUser: User | null = !error ? data?.user ?? null : null;
-
-        if (!currentUser) {
-          const { data: sessionData } = await client.auth.getSession();
-          currentUser = sessionData?.session?.user ?? null;
-        }
-
         if (!active) return;
 
-        setUser(currentUser);
-        setUserEmail((currentUser?.email || '').trim());
-        await resolveRole(currentUser);
+        if (error || !data?.user) {
+          redirectToLogin();
+          return;
+        }
+
+        await applyAuthenticatedUser(data.user);
       } catch (err: unknown) {
         console.error('Session sync failed:', err);
-      } finally {
         if (active) {
-          setLoadingUser(false);
+          redirectToLogin();
         }
       }
     }
@@ -236,10 +258,11 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       async (_event: AuthChangeEvent, session: Session | null) => {
         if (!active) return;
         const nextUser: User | null = session?.user ?? null;
-        setUser(nextUser);
-        setUserEmail((nextUser?.email || '').trim());
-        await resolveRole(nextUser);
-        setLoadingUser(false);
+        if (!nextUser) {
+          redirectToLogin();
+          return;
+        }
+        await applyAuthenticatedUser(nextUser);
       }
     );
 
@@ -247,7 +270,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       active = false;
       subscription.unsubscribe();
     };
-  }, [supabase]);
+  }, [supabase, redirectToLogin]);
 
   async function handleSignOut(): Promise<void> {
     if (signingOut) return;
@@ -264,12 +287,25 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       setUser(null);
       setUserEmail('');
       setIsAdmin(false);
-      window.location.replace('/login');
+      router.replace('/login');
     }
   }
 
-  const initial = userEmail ? userEmail.charAt(0).toUpperCase() : 'U';
+  const displayName =
+    (user?.user_metadata?.full_name as string | undefined)?.trim() ||
+    userEmail ||
+    'Account';
+  const initial = displayName ? displayName.charAt(0).toUpperCase() : 'A';
   const roleLabel = loadingUser ? '...' : isAdmin ? 'Admin' : 'Student';
+
+  if (loadingUser || !user) {
+    return (
+      <div className="min-h-screen bg-[#fafbfc] flex items-center justify-center p-6">
+        <BlueTopLoader active={true} />
+        <BlueInlineLoader label="Verifying session..." />
+      </div>
+    );
+  }
 
   function isLinkActive(item: NavItem): boolean {
     if (!pathname) return false;
@@ -348,7 +384,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     <DashboardProvider
       value={{ user, userEmail, isAdmin, loadingUser, roleError }}
     >
-      <BlueTopLoader active={navigating || loadingUser || signingOut} />
+      <BlueTopLoader active={navigating || signingOut} />
 
       <div className="min-h-screen bg-[#fafbfc] text-[#0f172a] flex">
         {/* Desktop Sidebar */}
@@ -475,23 +511,21 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                   {initial}
                 </div>
                 <span className="text-xs font-medium text-slate-700 truncate max-w-[130px] sm:max-w-[220px]">
-                  {loadingUser ? 'Checking...' : userEmail || 'Guest'}
+                  {displayName}
                 </span>
               </div>
 
-              {userEmail && (
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  disabled={signingOut}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full border border-slate-200 bg-white text-slate-700 hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-60 transition cursor-pointer"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">
-                    {signingOut ? 'Signing out...' : 'Sign out'}
-                  </span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleSignOut}
+                disabled={signingOut}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full border border-slate-200 bg-white text-slate-700 hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-60 transition cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">
+                  {signingOut ? 'Signing out...' : 'Sign out'}
+                </span>
+              </button>
             </div>
           </header>
 

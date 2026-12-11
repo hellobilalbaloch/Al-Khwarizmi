@@ -124,6 +124,16 @@ export default function Navbar() {
               {link.label}
             </Link>
           ))}
+
+          <Link
+            href="/educator"
+            className={cn(
+              "text-[15px] text-[#334155] transition-colors hover:text-[#0B2239]",
+              pathname === "/educator" && "font-medium text-[#2060E8]"
+            )}
+          >
+            Educator
+          </Link>
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
@@ -208,6 +218,17 @@ export default function Navbar() {
                 {link.label}
               </Link>
             ))}
+
+            <Link
+              href="/educator"
+              onClick={() => setMobileMenuOpen(false)}
+              className={cn(
+                "block rounded-md px-2 py-2 text-[15px] text-[#334155] hover:bg-black/5 hover:text-[#0B2239]",
+                pathname === "/educator" && "font-medium text-[#2060E8]"
+              )}
+            >
+              Educator
+            </Link>
           </div>
 
           <div className="flex items-center gap-3 border-t border-[#E5E7EB] pt-4">
