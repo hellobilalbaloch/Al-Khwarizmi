@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
@@ -14,6 +14,10 @@ import {
 } from 'lucide-react';
 import { getSupabaseBrowserClient } from '@/app/lib/supabase/supabase-browser';
 import { BlueInlineLoader, BlueTopLoader } from '../../blue-loader';
+
+export function generateStaticParams() {
+  return [{ lectureId: 'placeholder' }];
+}
 
 interface Chapter {
   id: string;
@@ -110,7 +114,7 @@ function formatLectureDate(iso?: string | null): string {
   });
 }
 
-export default function LecturePlayerPage() {
+function LecturePlayerContent() {
   const params = useParams<{ lectureId: string }>();
   const router = useRouter();
   const rawId = params?.lectureId;
@@ -127,10 +131,14 @@ export default function LecturePlayerPage() {
     let cancelled = false;
 
     async function loadLecture() {
-      if (!lectureId) {
+      if (!lectureId || lectureId === 'placeholder') {
         await Promise.resolve();
         if (!cancelled) {
-          setErrorMsg('Invalid lecture ID.');
+          setErrorMsg(
+            lectureId === 'placeholder'
+              ? 'Select a lecture from the chapter list.'
+              : 'Invalid lecture ID.'
+          );
           setLoading(false);
         }
         return;
@@ -429,5 +437,20 @@ export default function LecturePlayerPage() {
         </>
       )}
     </div>
+  );
+}
+
+export default function LecturePlayerPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="space-y-6">
+          <BlueTopLoader active={true} />
+          <BlueInlineLoader label="Loading video lesson..." />
+        </div>
+      }
+    >
+      <LecturePlayerContent />
+    </Suspense>
   );
 }
