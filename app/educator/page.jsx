@@ -24,7 +24,7 @@ const educators = [
     imageUrl: '',
     hasPortrait: false,
     links: [
-      { label: 'Website', href: 'bilalbaloch.vercel.app' },
+      { label: 'Website', href: 'https://bilalbaloch.vercel.app' },
       { label: 'GitHub', href: 'https://github.com/hellobilalbaloch' },
     ],
   },
