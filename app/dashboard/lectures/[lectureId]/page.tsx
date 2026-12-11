@@ -15,10 +15,6 @@ import {
 import { getSupabaseBrowserClient } from '@/app/lib/supabase/supabase-browser';
 import { BlueInlineLoader, BlueTopLoader } from '../../blue-loader';
 
-export function generateStaticParams() {
-  return [{ lectureId: 'placeholder' }];
-}
-
 interface Chapter {
   id: string;
   title: string;
@@ -131,14 +127,10 @@ function LecturePlayerContent() {
     let cancelled = false;
 
     async function loadLecture() {
-      if (!lectureId || lectureId === 'placeholder') {
+      if (!lectureId) {
         await Promise.resolve();
         if (!cancelled) {
-          setErrorMsg(
-            lectureId === 'placeholder'
-              ? 'Select a lecture from the chapter list.'
-              : 'Invalid lecture ID.'
-          );
+          setErrorMsg('Invalid lecture ID.');
           setLoading(false);
         }
         return;
