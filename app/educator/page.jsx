@@ -24,7 +24,7 @@ const educators = [
     imageUrl: '',
     hasPortrait: false,
     links: [
-      { label: 'LinkedIn', href: 'https://www.linkedin.com/in/bilal-b-778921450/' },
+      { label: 'Website', href: 'bilalbaloch.vercel.app' },
       { label: 'GitHub', href: 'https://github.com/hellobilalbaloch' },
     ],
   },
