@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
@@ -93,7 +93,8 @@ function clearClientAuthStorage(): void {
       if (
         name.startsWith('sb-') ||
         name.includes('supabase') ||
-        name.includes('auth')
+        name.includes('auth') ||
+        name === 'alkh_auth'
       ) {
         document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
         document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax`;
@@ -104,7 +105,7 @@ function clearClientAuthStorage(): void {
   }
 }
 
-export default function DashboardLayout({ children }: DashboardLayoutProps) {
+function DashboardLayoutInner({ children }: DashboardLayoutProps) {
   const pathname = usePathname();
   const router = useRouter();
   const supabase: BrowserSupabaseClient = useMemo(
@@ -287,7 +288,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       setUser(null);
       setUserEmail('');
       setIsAdmin(false);
-      router.replace('/login');
+      window.location.replace('/login');
     }
   }
 
@@ -539,5 +540,20 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         </div>
       </div>
     </DashboardProvider>
+  );
+}
+
+export default function DashboardLayout({ children }: DashboardLayoutProps) {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#fafbfc] flex items-center justify-center p-6">
+          <BlueTopLoader active={true} />
+          <BlueInlineLoader label="Verifying session..." />
+        </div>
+      }
+    >
+      <DashboardLayoutInner>{children}</DashboardLayoutInner>
+    </Suspense>
   );
 }
