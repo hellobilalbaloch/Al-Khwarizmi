@@ -381,9 +381,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   }
 
   return (
-    <DashboardProvider
-      value={{ user, userEmail, isAdmin, loadingUser, roleError }}
-    >
+    <DashboardProvider>
       <BlueTopLoader active={navigating || signingOut} />
 
       <div className="min-h-screen bg-[#fafbfc] text-[#0f172a] flex">
